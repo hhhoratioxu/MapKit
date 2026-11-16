@@ -1,0 +1,233 @@
+{
+  "date": "2026-11-16",
+  "checkedAtUTC": "2026-11-16T03:58:47.819413+00:00",
+  "scope": "Local Mac native recovery and read-only phone-compatibility research; iPhone not repaired or accepted",
+  "sourceFix": {
+    "file": "scripts/macos-native-repair.mjs",
+    "cause": "Literal query-string cache key is incompatible with upstream Storage path parsing when version contains dots",
+    "fix": "Use the same Lodash path writer and per-entry serialization as upstream Storage",
+    "reproducedBeforeFix": {
+      "tests": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "mainLoonBundlesChanged": false,
+    "testedScriptSHA256": "b63163c5f88b9d6808d7c68b263c2552ceaa54b47b90fafe1a35a41459be6ac5"
+  },
+  "regression": {
+    "tests": 91,
+    "passed": 91,
+    "failed": 0,
+    "skipped": 0,
+    "command": "node --test --test-reporter=tap test/*.test.js",
+    "tapSHA256": "dfb469d647fcfd99e1201d3c283121c004c91338f6a890fb1441d13692a938ef"
+  },
+  "nativeManifest": {
+    "before": {
+      "tileSets": 41,
+      "photographic3DRecords": 0
+    },
+    "after": {
+      "tileSets": 69,
+      "photographic3DRecords": 12,
+      "photographic3DStyles": 11,
+      "unresolvedTileReferences": 0,
+      "unresolvedResourceReferences": 0
+    },
+    "files": [
+      {
+        "name": "manifest",
+        "originalSHA256": "1181b9ade2e43b6849b61ecb8ae1c60751275cf2071fee4bd1faecf18f5b7cb6",
+        "candidateSHA256": "8f7b6215cc795b04c6a8e0d1796f9a1d7d157effff9062ac8442f40768b631fa",
+        "currentMatchesCandidate": true
+      },
+      {
+        "name": "defaults",
+        "originalSHA256": "ad5198f1a5b556ef22d050a660fede8a2c75e0a39160b8fa9e98aa4eba0baf99",
+        "candidateSHA256": "9f53a79a680212309e820868a6c55a3cc8c7ea0b28f6c67c524b6a78c6d22e31",
+        "currentMatchesCandidate": true
+      }
+    ],
+    "originalEnvelopeMetadataPreserved": true
+  },
+  "preferences": {
+    "original16ArgumentsPreserved": true,
+    "defaultsCompleteTypedPlistEquivalent": true,
+    "CNShouldEnableLagunaBeachBefore": true,
+    "CNShouldEnableLagunaBeachAfter": true
+  },
+  "recovery": {
+    "privatePlanName": "macos-native-repair-4QRD1d",
+    "backupsRetained": true,
+    "planState": "applied",
+    "currentUserBackendPIDChanged": true,
+    "kickstartSucceeded": false,
+    "SIGTERMToVerifiedCurrentUserBackend": true,
+    "backendRelaunchedByIPCDemand": true,
+    "MapsColdRestartAccepted": false,
+    "MapsWindowVisualAcceptance": false,
+    "CuaControlTimedOut": true,
+    "noBackgroundWatcherAdded": true,
+    "longTermPersistenceEstablished": false
+  },
+  "nativeOffscreenRendering": {
+    "api": "MKMapSnapshotter",
+    "inputsArePublicLandmarks": true,
+    "locationPermissionRequested": false,
+    "initialUnnamedCLI": {
+      "completed": true,
+      "errorDomain": "MKErrorDomain",
+      "errorCode": 2,
+      "accepted": false
+    },
+    "successfulCases": [
+      {
+        "api": "MKMapSnapshotter",
+        "bundleIdentifier": "com.hhhoratioxu.MapKit.NativeSnapshotTest",
+        "bytes": 1568651,
+        "completed": true,
+        "height": 768,
+        "imageWritten": true,
+        "locationPermissionRequested": false,
+        "mode": "shanghai-flat",
+        "requestedPitch": 0,
+        "scope": "Mac native offscreen rendering only; not Maps UI or iPhone acceptance",
+        "width": 1024,
+        "imageSHA256": "3eb89056888664b2afef817821a592d45142406290945a378018c96d0e03373d",
+        "fileName": "shanghai-flat.png"
+      },
+      {
+        "api": "MKMapSnapshotter",
+        "bundleIdentifier": "com.hhhoratioxu.MapKit.NativeSnapshotTest",
+        "bytes": 1812898,
+        "completed": true,
+        "height": 768,
+        "imageWritten": true,
+        "locationPermissionRequested": false,
+        "mode": "ny-flyover",
+        "requestedPitch": 60,
+        "scope": "Mac native offscreen rendering only; not Maps UI or iPhone acceptance",
+        "width": 1024,
+        "imageSHA256": "1238dc4ab09ae8901e57387eb1de826df602bf1c8cced14fce9e21183dac81a3",
+        "fileName": "ny-flyover.png"
+      },
+      {
+        "api": "MKMapSnapshotter",
+        "bundleIdentifier": "com.hhhoratioxu.MapKit.NativeSnapshotTest",
+        "bytes": 1812896,
+        "completed": true,
+        "height": 768,
+        "imageWritten": true,
+        "locationPermissionRequested": false,
+        "mode": "ny-realistic",
+        "requestedPitch": 60,
+        "scope": "Mac native offscreen rendering only; not Maps UI or iPhone acceptance",
+        "width": 1024,
+        "imageSHA256": "99dd08dfbd967903b64f93a0b60f7994d76c6ceb75a1c4475efa90e8b7c50c01",
+        "fileName": "ny-realistic.png"
+      }
+    ],
+    "NYPhotographicTexturedBuildingsVisuallyObserved": true,
+    "iPhoneAcceptance": false,
+    "MapsAppWindowAcceptance": false
+  },
+  "trustAssets": {
+    "localPolicyFiles": [
+      {
+        "source": "built-in",
+        "sha256": "4226569170ea45edf06ce9b9a69666b92b116ff6f0c9f552a68d3f49a5062b0c",
+        "pinningDBVersion": 131,
+        "matches": [
+          {
+            "host": "gs-loc.apple.com",
+            "policyName": "AppleIssued",
+            "ruleCount": 2
+          },
+          {
+            "host": "gs-loc-cn.apple.com",
+            "policyName": "AppleIssued",
+            "ruleCount": 2
+          },
+          {
+            "host": "configuration.ls.apple.com",
+            "policyName": "AppleIssued",
+            "ruleCount": 2
+          },
+          {
+            "host": "gspe35-ssl.ls.apple.com",
+            "policyName": "AppleIssued",
+            "ruleCount": 2
+          }
+        ]
+      },
+      {
+        "source": "downloaded-existing-asset",
+        "sha256": "cbb960b1634f3d39422b7081b26a087fa1ac19b78abe6749978ece17be411bec",
+        "pinningDBVersion": 105,
+        "matches": []
+      }
+    ],
+    "trustdMetadata": {
+      "copyVersionError": -26276,
+      "scope": "read-only current Mac trustd metadata",
+      "SecTrustCopyTrustStoreAssetVersion": "unavailable",
+      "SecTrustGetAssetVersionNumber": 1015,
+      "SecTrustGetTrustStoreVersionNumber": 2026100900,
+      "trustSettingsChanged": false,
+      "updatesRequested": false
+    },
+    "nativeConfigurationTrustProbe": {
+      "host": "configuration.ls.apple.com",
+      "ordinarySSLAccepted": false,
+      "pinningRequiredSSLAccepted": false,
+      "errorCode": -67880,
+      "failureCategories": [
+        "AnchorApple",
+        "ChainLength",
+        "IntermediateMarkerOid",
+        "LeafMarkerOid"
+      ],
+      "HTTPBodyRead": false,
+      "finalCancellationCode": -999
+    },
+    "oldAssetOnDiskProvesActiveAssetVersion": false,
+    "resetOrBlockAssetsIsVerifiedMapKitFix": false,
+    "sources": [
+      "https://github.com/Yu9191/wloc/issues/172",
+      "https://github.com/Yu9191/wloc/issues/172#issuecomment-6905566578",
+      "https://github.com/apple-oss-distributions/Security/blob/main/trust/headers/SecTrustPriv.h"
+    ]
+  },
+  "phone": {
+    "reportedOS": "27.3",
+    "reportedBuild": "24C5037i",
+    "USBDeviceCount": 0,
+    "networkDeviceCount": 0,
+    "pairingRequested": false,
+    "nativeEvidenceObtained": false,
+    "repairConfirmed": false
+  },
+  "safety": {
+    "originalMainWorktreeEditsPreserved": true,
+    "original16SettingsPreserved": true,
+    "trustOrSecurityAssetsChanged": false,
+    "updateBlockingAdded": false,
+    "VPNChanged": false,
+    "runtimeEndpointOrProviderChanged": false,
+    "OSOrClientUpdateInstalled": false,
+    "messageSentToMaintainers": false,
+    "newReleasePublished": false
+  },
+  "nativeProbeSourceSHA256": "3064b0ae38d595743a5b5fcfbaa0b9067b27dde026a896d8bd92f00960a25791",
+  "redaction": "No credentials, proxy nodes, IPs, private account or hardware identifiers, private locations, raw caches, full profiles, or certificate data. The helper uses its own public test bundle identifier and public landmark inputs; images/logs remain local.",
+  "mainProjectIntegration": {
+    "tests": 65,
+    "passed": 65,
+    "failed": 0,
+    "skipped": 0,
+    "preExistingDirtyFilesPreserved": 17,
+    "LoonResponseBundleSHA256": "0837601184c82fc49ab4efa0976fcc86ee952b28c0f54dd2e33cbe94fa36dfaa",
+    "sourceOnlyNativeRepairFixIntegrated": true,
+    "rootTapSHA256": "0f1ef73fd9cdcfcc6b0aa4842e3085f0c5ebfc35952b3567780dc13c92710964"
+  }
+}

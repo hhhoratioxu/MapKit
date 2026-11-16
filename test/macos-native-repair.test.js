@@ -42,6 +42,32 @@ test("native composition retains the selected CN satellite source across differe
 	assert.ok(result.tileSet.some(tile => tile.style === TileSetStyle.SPUTNIK_C3M));
 });
 
+for (const country of ["US", "CN"]) {
+	test(`native composition with a full macOS version profile preserves CN imagery and global 3D when targeting ${country}`, async () => {
+		const usURL = new URL("https://gspe35-ssl.ls.apple.com/geo_manifest/dynamic/config?application=geod&application_version=1&country_code=US&hardware=MacBookPro18%2C1&os=osx&os_build=26C5035r&os_version=27.3");
+		const cnURL = new URL("https://gspe35-ssl.ls.apple.com/geo_manifest/dynamic/config?os_version=27.3&os_build=26C5035r&os=osx&hardware=MacBookPro18%2C1&country_code=CN&application_version=1&application=geod");
+		const us = Resources.toBinary(Resources.create({
+			tileSet: [
+				{ style: TileSetStyle.RASTER_SATELLITE, validVersion: [{ identifier: 777 }] },
+				{ style: TileSetStyle.SPUTNIK_C3M, validVersion: [{ identifier: 1 }] },
+			],
+			tileGroup: [{ identifier: 1, tileSet: [{ tileSetIndex: 0, identifier: 777 }, { tileSetIndex: 1, identifier: 1 }] }],
+		}));
+		const cn = Resources.toBinary(Resources.create({
+			tileSet: [{ style: TileSetStyle.RASTER_SATELLITE, validVersion: [{ identifier: 68 }] }],
+			tileGroup: [{ identifier: 1, tileSet: [{ tileSetIndex: 0, identifier: 68 }] }],
+		}));
+		const internationalTarget = country === "US";
+		const result = validateResources(await compose(
+			internationalTarget ? usURL : cnURL, internationalTarget ? us : cn,
+			internationalTarget ? cnURL : usURL, internationalTarget ? cn : us,
+			{ ...argumentsObject, CountryCode: country },
+		));
+		assert.equal(result.tileSet.find(tile => tile.style === TileSetStyle.RASTER_SATELLITE).validVersion[0].identifier, 68);
+		assert.equal(result.tileSet.find(tile => tile.style === TileSetStyle.SPUTNIK_C3M)?.validVersion[0].identifier, 1);
+	});
+}
+
 test("native payload replacement preserves origin, regional metadata and unknown envelope fields", () => {
 	const original = new BinaryWriter()
 		.tag(1, WireType.LengthDelimited).bytes(Uint8Array.of(8, 1))

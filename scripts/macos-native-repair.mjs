@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { BinaryReader, BinaryWriter, WireType } from "@protobuf-ts/runtime";
 import { Resources, TileSetStyle } from "@nsringo/mapkit";
+import { Lodash } from "@nsnanocat/util";
 import settings from "../src/loon/settings.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -101,9 +102,12 @@ function fetchManifest(url) {
 export async function compose(url, main, supplementalURL, supplemental, args) {
 	const cacheURL = new URL(url);
 	cacheURL.searchParams.set("country_code", supplementalURL.searchParams.get("country_code"));
-	const store = { iRingo: JSON.stringify({ MapKit: { Caches: {
-		[cacheURL.search]: { eTag: "native-preparation", base64: Buffer.from(supplemental).toString("base64") },
-	} } }) };
+	const cacheRoot = {};
+	// Use upstream Storage's path writer: version dots are part of its nested path.
+	Lodash.set(cacheRoot, `MapKit.Caches.${cacheURL.search}`, JSON.stringify({
+		eTag: "native-preparation", base64: Buffer.from(supplemental).toString("base64"),
+	}));
+	const store = { iRingo: JSON.stringify(cacheRoot) };
 	let result;
 	let completions = 0;
 	const unexpected = () => { throw new Error("Unexpected I/O during manifest composition"); };
