@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { TileSetStyle } from "@nsringo/mapkit";
 import {
-	atomicReplace, digest, nativeCachePaths, originURL, prepareNativeDefaults, prepareNativeManifest,
+	atomicReplace, digest, keepNativeTileSources, nativeCachePaths, originURL, prepareNativeDefaults, prepareNativeManifest,
 	readEnvelope, reloadNativeMaps, replacePayload, resolveArguments, restoreNativeDefaults, validateResources,
 } from "./macos-native-cache.mjs";
 
@@ -82,17 +82,21 @@ export async function reconcileNativeCaches({
 	const payload = cachePayload(originalManifest);
 	const baseHash = digest(payload);
 	const defaultsHash = digest(originalDefaults);
-	if (state.ready?.payloadHash === baseHash && state.ready.defaultsHash === defaultsHash) {
+	if (state.ready?.nativeSources === true && state.ready.payloadHash === baseHash && state.ready.defaultsHash === defaultsHash) {
 		await finishReload(stateFile, state, reload, now);
 		return "ready";
 	}
 	const resources = validateResources(payload);
 	const keepFlyover = args.Flyover === "XX";
 	const has3D = hasSatellite3D(resources, keepFlyover);
+	const priorManifest = state.backup?.manifest;
+	const ownedManifest = has3D && priorManifest?.patchedPayloadHash === baseHash;
+	const sourceManifest = ownedManifest ? Buffer.from(priorManifest.original, "base64") : originalManifest;
+	let candidateManifest = ownedManifest ? keepNativeTileSources(sourceManifest, originalManifest, args) : originalManifest;
 	const { candidateDefaults, originalFlag } = prepareNativeDefaults(originalDefaults);
 	const needsDefaults = !originalDefaults.equals(candidateDefaults);
-	if (has3D && !needsDefaults) {
-		const ready = { ...state, ready: { payloadHash: baseHash, defaultsHash } };
+	if (has3D && candidateManifest.equals(originalManifest) && !needsDefaults) {
+		const ready = { ...state, ready: { payloadHash: baseHash, defaultsHash, nativeSources: true } };
 		saveState(stateFile, ready);
 		await finishReload(stateFile, ready, reload, now);
 		return "ready";
@@ -101,16 +105,17 @@ export async function reconcileNativeCaches({
 
 	const attempt = { baseHash, retryAt: now() + retryDelay };
 	saveState(stateFile, { ...state, attempt });
-	const candidateManifest = has3D ? originalManifest : await createManifest(originalManifest, args, responseSource);
+	if (!has3D) candidateManifest = await createManifest(originalManifest, args, responseSource);
+	const manifestChanged = !candidateManifest.equals(originalManifest);
 	const candidatePayload = cachePayload(candidateManifest);
-	const candidateResources = has3D ? resources : validateResources(candidatePayload);
+	const candidateResources = manifestChanged ? validateResources(candidatePayload) : resources;
 	if (!hasSatellite3D(candidateResources, keepFlyover)) throw new Error("Apple's response lacks usable satellite 3D layers");
 
 	const changes = [];
 	const backup = { ...state.backup };
-	if (!has3D) {
+	if (manifestChanged) {
 		changes.push({ file: files.manifest, original: originalManifest, candidate: candidateManifest });
-		backup.manifest = { original: originalManifest.toString("base64"), patchedPayloadHash: digest(candidatePayload) };
+		backup.manifest = { original: sourceManifest.toString("base64"), patchedPayloadHash: digest(candidatePayload) };
 	}
 	if (needsDefaults) {
 		changes.push({ file: files.defaults, original: originalDefaults, candidate: candidateDefaults });
@@ -139,13 +144,13 @@ export async function reconcileNativeCaches({
 	}
 	const applied = {
 		...pending,
-		ready: { payloadHash: digest(candidatePayload), defaultsHash: digest(candidateDefaults) },
+		ready: { payloadHash: digest(candidatePayload), defaultsHash: digest(candidateDefaults), nativeSources: true },
 		refreshCount: (state.refreshCount ?? 0) + 1,
 		lastRepair: {
 			date: new Date(now()).toISOString(),
 			nativeTileSets: resources.tileSet.length,
 			repairedTileSets: candidateResources.tileSet.length,
-			manifestChanged: !has3D,
+			manifestChanged,
 		},
 	};
 	saveState(stateFile, applied);

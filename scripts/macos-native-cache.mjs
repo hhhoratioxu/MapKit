@@ -6,8 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { BinaryReader, BinaryWriter, WireType } from "@protobuf-ts/runtime";
-import { Resources } from "@nsringo/mapkit";
+import { Resources, TileSetStyle } from "@nsringo/mapkit";
 import { Lodash } from "@nsnanocat/util";
+import database from "../src/function/database.mjs";
 import settings from "../src/loon/settings.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -156,6 +157,39 @@ export function nativeCachePaths(cache = path.join(os.homedir(), "Library/Caches
 	};
 }
 
+export function keepNativeTileSources(originalManifest, candidateManifest, args) {
+	const payloadOf = manifest => readEnvelope(manifest).find(field => field.number === 1).value;
+	const groups = database.MapKit.Configs.TileStyles;
+	const selected = new Set(Object.entries(args).flatMap(([group, value]) => value === "CN" ? groups[group] ?? [] : []));
+	if (!selected.size) return candidateManifest;
+
+	const original = validateResources(payloadOf(originalManifest));
+	const candidate = validateResources(payloadOf(candidateManifest));
+	const nativeStyles = new Set(original.tileSet.map(tile => TileSetStyle[tile.style]));
+	// An international-only fallback is inappropriate for an explicitly CN family.
+	const retained = new Map();
+	const tileSets = [];
+	for (const [index, tile] of candidate.tileSet.entries()) {
+		const style = TileSetStyle[tile.style];
+		if (selected.has(style) && !nativeStyles.has(style)) continue;
+		retained.set(index, tileSets.length);
+		tileSets.push(tile);
+	}
+	if (tileSets.length === candidate.tileSet.length) return candidateManifest;
+
+	candidate.tileSet = tileSets;
+	for (const group of candidate.tileGroup) {
+		group.identifier = (group.identifier + 1) >>> 0;
+		group.tileSet = group.tileSet.flatMap(ref => {
+			const tileSetIndex = retained.get(ref.tileSetIndex);
+			return tileSetIndex === undefined ? [] : [{ ...ref, tileSetIndex }];
+		});
+	}
+	const filtered = Resources.toBinary(candidate);
+	validateResources(filtered);
+	return replacePayload(candidateManifest, filtered);
+}
+
 export async function prepareNativeManifest(originalManifest, args, responseSource) {
 	const nativeURL = originURL(originalManifest);
 	if (nativeURL.searchParams.get("country_code") !== "CN") throw new Error("This preparation uses the existing CN native manifest as its regional source");
@@ -175,7 +209,7 @@ export async function prepareNativeManifest(originalManifest, args, responseSour
 	const targetURL = country === "CN" ? nativeURL : remoteURL;
 	const supplementalURL = country === "CN" ? remoteURL : nativeURL;
 	const payload = await compose(targetURL, country === "CN" ? nativeBody : downloaded, supplementalURL, country === "CN" ? downloaded : nativeBody, args, responseSource);
-	return replacePayload(originalManifest, payload);
+	return keepNativeTileSources(originalManifest, replacePayload(originalManifest, payload), args);
 }
 
 export function prepareNativeDefaults(originalDefaults) {

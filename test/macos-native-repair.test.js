@@ -8,6 +8,7 @@ import { BinaryWriter, WireType } from "@protobuf-ts/runtime";
 import { Resources, TileSetStyle } from "@nsringo/mapkit";
 import { atomicReplace, compose, readEnvelope, replacePayload, resolveArguments, restoreCacheFiles, validateResources } from "../scripts/macos-native-repair.mjs";
 import { reconcileNativeCaches, restoreManagedCaches } from "../scripts/macos-native-refresh.mjs";
+import { digest, keepNativeTileSources } from "../scripts/macos-native-cache.mjs";
 
 const argumentsObject = {
 	CountryCode: "US", Environment: "AUTO", Dispatcher: "AutoNavi", Directions: "AutoNavi", RAP: "Apple", LocationShift: "AUTO",
@@ -171,8 +172,8 @@ test("native flag rollback preserves the original plist value type and independe
 const refreshedDefaults = '<plist version="1.0"><dict><key>com.apple.GEO</key><dict><key>CountryProviders</key><dict><key>CN</key><dict><key>ShouldEnableLagunaBeach</key><false/></dict></dict></dict></dict></plist>';
 const nativeOrigin = "https://gspe35-ssl.ls.apple.com/geo_manifest/dynamic/config?os=osx&country_code=CN";
 
-function refreshManifest(version, include3D = false) {
-	const styles = ["RASTER_SATELLITE"];
+function refreshManifest(version, include3D = false, extraStyles = []) {
+	const styles = ["RASTER_SATELLITE", ...extraStyles];
 	if (include3D) styles.push("SPUTNIK_C3M", "SPUTNIK_DSM", "FLYOVER_C3M_MESH");
 	const body = Resources.toBinary(Resources.create({
 		tileSet: styles.map(style => ({ style: TileSetStyle[style], validVersion: [{ identifier: version }] })),
@@ -266,5 +267,34 @@ test("an interrupted Maps reload is retried without rewriting or downloading the
 		}), "ready");
 		assert.equal(reloaded, true);
 		assert.deepEqual(fs.readFileSync(options.files.manifest), refreshManifest(68, true));
+	});
+});
+
+test("China-selected families keep original tile styles when upgrading an existing repair", { skip: process.platform !== "darwin" }, async () => {
+	await withRefreshCache(async options => {
+		const stock = refreshManifest(68, false, ["VECTOR_POI"]);
+		const oldCandidate = refreshManifest(68, true, ["VECTOR_POI", "POI_BUSYNESS", "SPR_ASSET_METADATA"]);
+		const readStyles = manifest => validateResources(readEnvelope(manifest)[0].value).tileSet.map(tile => TileSetStyle[tile.style]);
+		const expected = readStyles(refreshManifest(68, true, ["VECTOR_POI"]));
+		const keepInternational = keepNativeTileSources(stock, oldCandidate, { ...argumentsObject, POI: "XX" });
+		assert.ok(readStyles(keepInternational).includes("POI_BUSYNESS"));
+		assert.ok(!readStyles(keepInternational).includes("SPR_ASSET_METADATA"));
+		fs.writeFileSync(options.files.manifest, oldCandidate);
+		const hash = digest(readEnvelope(oldCandidate)[0].value);
+		fs.writeFileSync(options.stateFile, JSON.stringify({
+			ready: { payloadHash: hash, defaultsHash: digest(fs.readFileSync(options.files.defaults)) },
+			backup: { manifest: { original: stock.toString("base64"), patchedPayloadHash: hash } },
+		}));
+		const result = await reconcileNativeCaches({
+			...options,
+			createManifest: async () => assert.fail("The existing repair already has the overseas layers"),
+			reload: () => ({ previousMapsPID: 12 }),
+		});
+		assert.equal(result, "repaired");
+		assert.deepEqual(readStyles(fs.readFileSync(options.files.manifest)), expected);
+		const next = JSON.parse(fs.readFileSync(options.stateFile));
+		assert.deepEqual(Buffer.from(next.backup.manifest.original, "base64"), stock);
+		assert.equal(restoreManagedCaches(options.files, next), true);
+		assert.deepEqual(fs.readFileSync(options.files.manifest), stock);
 	});
 });
