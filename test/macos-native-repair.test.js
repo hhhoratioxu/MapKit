@@ -7,6 +7,7 @@ import test from "node:test";
 import { BinaryWriter, WireType } from "@protobuf-ts/runtime";
 import { Resources, TileSetStyle } from "@nsringo/mapkit";
 import { atomicReplace, compose, readEnvelope, replacePayload, resolveArguments, restoreCacheFiles, validateResources } from "../scripts/macos-native-repair.mjs";
+import { reconcileNativeCaches, restoreManagedCaches } from "../scripts/macos-native-refresh.mjs";
 
 const argumentsObject = {
 	CountryCode: "US", Environment: "AUTO", Dispatcher: "AutoNavi", Directions: "AutoNavi", RAP: "Apple", LocationShift: "AUTO",
@@ -165,4 +166,105 @@ test("native flag rollback preserves the original plist value type and independe
 	} finally {
 		fs.rmSync(directory, { recursive: true, force: true });
 	}
+});
+
+const refreshedDefaults = '<plist version="1.0"><dict><key>com.apple.GEO</key><dict><key>CountryProviders</key><dict><key>CN</key><dict><key>ShouldEnableLagunaBeach</key><false/></dict></dict></dict></dict></plist>';
+const nativeOrigin = "https://gspe35-ssl.ls.apple.com/geo_manifest/dynamic/config?os=osx&country_code=CN";
+
+function refreshManifest(version, include3D = false) {
+	const styles = ["RASTER_SATELLITE"];
+	if (include3D) styles.push("SPUTNIK_C3M", "SPUTNIK_DSM", "FLYOVER_C3M_MESH");
+	const body = Resources.toBinary(Resources.create({
+		tileSet: styles.map(style => ({ style: TileSetStyle[style], validVersion: [{ identifier: version }] })),
+		tileGroup: [{ identifier: 1, tileSet: styles.map((_, tileSetIndex) => ({ tileSetIndex, identifier: version })) }],
+	}));
+	return Buffer.from(new BinaryWriter().tag(1, 2).bytes(body).tag(2, 2).string(nativeOrigin).finish());
+}
+
+async function withRefreshCache(check) {
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "mapkit-native-refresh-"));
+	const files = { manifest: path.join(directory, "manifest"), defaults: path.join(directory, "defaults") };
+	const stateFile = path.join(directory, "state.json");
+	try {
+		fs.writeFileSync(files.manifest, refreshManifest(68));
+		fs.writeFileSync(files.defaults, refreshedDefaults);
+		await check({ files, stateFile, args: argumentsObject });
+	} finally {
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+}
+
+test("automatic refresh uses the current native generation and skips metadata-only changes", { skip: process.platform !== "darwin" }, async () => {
+	await withRefreshCache(async options => {
+		let downloads = 0, reloads = 0;
+		const reconcile = () => reconcileNativeCaches({
+			...options,
+			createManifest: async original => {
+				downloads++;
+				const resources = validateResources(readEnvelope(original)[0].value);
+				return refreshManifest(resources.tileSet[0].validVersion[0].identifier, true);
+			},
+			reload: () => { reloads++; return { previousMapsPID: 12, previousGeoServicesPID: 8 }; },
+		});
+		assert.equal(await reconcile(), "repaired");
+		const independentMetadata = Buffer.from(new BinaryWriter().tag(99, WireType.Varint).uint32(7).finish());
+		fs.appendFileSync(options.files.manifest, independentMetadata);
+		assert.equal(await reconcile(), "ready");
+		assert.equal(downloads, 1);
+		assert.equal(reloads, 1);
+		fs.writeFileSync(options.files.manifest, refreshManifest(69));
+		assert.equal(await reconcile(), "repaired");
+		assert.deepEqual(fs.readFileSync(options.files.manifest), refreshManifest(69, true));
+		const state = JSON.parse(fs.readFileSync(options.stateFile));
+		assert.equal(state.refreshCount, 2);
+		assert.equal(state.previousMapsPID, 12);
+		assert.equal(state.pendingReload, false);
+		assert.equal(restoreManagedCaches(options.files, state), true);
+		assert.deepEqual(fs.readFileSync(options.files.manifest), refreshManifest(69));
+	});
+});
+
+test("automatic refresh preserves a newer Apple cache and retries after a failed request", { skip: process.platform !== "darwin" }, async () => {
+	await withRefreshCache(async options => {
+		let time = 1_000;
+		const settings = { ...options, reload: () => assert.fail("No reload before a successful repair"), now: () => time };
+		const incoming = refreshManifest(69);
+		assert.equal(await reconcileNativeCaches({
+			...settings,
+			createManifest: async () => {
+				fs.writeFileSync(options.files.manifest, incoming);
+				return refreshManifest(68, true);
+			},
+		}), "native-cache-changed");
+		assert.deepEqual(fs.readFileSync(options.files.manifest), incoming);
+		assert.equal(fs.readFileSync(options.files.defaults, "utf8"), refreshedDefaults);
+		const offline = () => reconcileNativeCaches({
+			...settings, createManifest: async () => { throw new Error("network unavailable"); },
+		});
+		await assert.rejects(offline, /network unavailable/);
+		assert.equal(await offline(), "waiting-to-retry");
+		time += 60_000;
+		await assert.rejects(offline, /network unavailable/);
+		assert.deepEqual(fs.readFileSync(options.files.manifest), incoming);
+	});
+});
+
+test("an interrupted Maps reload is retried without rewriting or downloading the manifest again", { skip: process.platform !== "darwin" }, async () => {
+	await withRefreshCache(async options => {
+		let time = 1_000;
+		const settings = { ...options, now: () => time };
+		await assert.rejects(reconcileNativeCaches({
+			...settings, createManifest: async () => refreshManifest(68, true),
+			reload: () => { throw new Error("Maps still closing"); },
+		}), /Maps still closing/);
+		time += 60_000;
+		let reloaded = false;
+		assert.equal(await reconcileNativeCaches({
+			...settings,
+			createManifest: async () => assert.fail("The manifest is already repaired"),
+			reload: () => { reloaded = true; return { previousMapsPID: 12 }; },
+		}), "ready");
+		assert.equal(reloaded, true);
+		assert.deepEqual(fs.readFileSync(options.files.manifest), refreshManifest(68, true));
+	});
 });

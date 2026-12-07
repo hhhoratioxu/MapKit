@@ -3,9 +3,9 @@
 基于 [NSRingo/MapKit](https://github.com/NSRingo/MapKit) 的 Apple 地图服务配置与修复，保留原有地区、服务和图层选项。
 
 - [Loon 插件](https://raw.githubusercontent.com/hhhoratioxu/MapKit/main/Loon/script/MapKit.lpx)
-- [Mac 原生卫星 3D 修复与实机验收](docs/macos-native-repair-2026-11-14.md)
+- [macOS 卫星 3D 自动恢复与实机验收](docs/macos-native-refresh.md)
 
-Loon 插件提供原有的 16 项选项，运行脚本固定到已验证的提交。Mac 原生修复工具需在本机单独运行，使用现有选项准备清单、备份、套用和还原；巴黎实景 3D、上海卫星 2D 及重开 Maps 后的保留结果已验收。系统后续更新原生清单时可能需要重新套用。
+Loon 插件提供原有的 16 项选项，运行脚本固定到已验证的提交。macOS 自动恢复工具沿用这 16 项设置，在 GeoServices 刷新中国区清单后恢复海外卫星 3D。已在 Surge for Mac 运行时完成真实清单刷新，并验收巴黎、纽约实景 3D 与上海卫星 2D。
 
 构建与自动回归：
 
