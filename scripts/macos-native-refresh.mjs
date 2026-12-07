@@ -14,6 +14,7 @@ const label = "io.github.hhhoratioxu.mapkit.native-refresh";
 const retryDelay = 60_000;
 const maximumCacheBytes = 8 * 1024 * 1024;
 const cachePayload = envelope => Buffer.from(readEnvelope(envelope).find(field => field.number === 1).value);
+export const nativeRefreshDirectory = path.join(os.homedir(), "Library/Application Support/MapKit/native-refresh");
 
 function readIfPresent(file) {
 	try {
@@ -177,6 +178,17 @@ export function restoreManagedCaches(files, state) {
 	return changed;
 }
 
+export async function runNativeRefresh(responseSource) {
+	const stateFile = path.join(nativeRefreshDirectory, "state.json");
+	const args = resolveArguments(JSON.parse(fs.readFileSync(path.join(nativeRefreshDirectory, "arguments.json"))));
+	try {
+		return await reconcileNativeCaches({ files: nativeCachePaths(), stateFile, args, responseSource });
+	} catch (error) {
+		saveState(stateFile, { ...readState(stateFile), lastError: { date: new Date().toISOString(), message: error.message } });
+		throw error;
+	}
+}
+
 function launchAgentPlist(program, files) {
 	const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 	const strings = values => values.map(value => "<string>" + escape(value) + "</string>").join("");
@@ -199,7 +211,7 @@ function launchctl(args) {
 export async function main(argv, responseSource) {
 	if (process.platform !== "darwin" || process.getuid() === 0) throw new Error("Run as the logged-in Mac user");
 	const [command, operand] = argv;
-	const directory = path.join(os.homedir(), "Library/Application Support/MapKit/native-refresh");
+	const directory = nativeRefreshDirectory;
 	const plist = path.join(os.homedir(), "Library/LaunchAgents", label + ".plist");
 	const stateFile = path.join(directory, "state.json");
 	const argumentsFile = path.join(directory, "arguments.json");
@@ -210,14 +222,7 @@ export async function main(argv, responseSource) {
 	const registered = () => spawnSync("/bin/launchctl", ["print", service], { stdio: "ignore" }).status === 0;
 
 	if (command === "run" && argv.length === 1) {
-		const args = resolveArguments(JSON.parse(fs.readFileSync(argumentsFile)));
-		try {
-			await reconcileNativeCaches({ files, stateFile, args, responseSource });
-		} catch (error) {
-			// Keep the prior cache and let launchd retry. Store only the latest failure.
-			saveState(stateFile, { ...readState(stateFile), lastError: { date: new Date().toISOString(), message: error.message } });
-			throw error;
-		}
+		await runNativeRefresh(responseSource);
 		return;
 	}
 	if (command === "install" && argv.length === 2) {

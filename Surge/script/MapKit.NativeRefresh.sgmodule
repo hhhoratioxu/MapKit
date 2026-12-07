@@ -1,0 +1,10 @@
+#!name = MapKit 原生地图（订阅）
+#!desc = 保留原生中国区地图数据，自动恢复海外卫星 3D。需本机 MapKit 辅助程序。
+#!version = 1.0.0
+#!date = 2026-12-07 13:57:31
+#!homepage = https://github.com/hhhoratioxu/MapKit/blob/main/docs/macos-surge-native.md
+#!requirement=SYSTEM=='macOS'
+
+[Script]
+MapKit.NativeRefresh.Subscription = type=cron, cronexp="*/6 * * * *", script-path=https://raw.githubusercontent.com/hhhoratioxu/MapKit/main/Surge/script/MapKit.NativeRefresh.js, timeout=8
+MapKit.NativeRefresh.Subscription.Start = type=event, event-name=engine-started, script-path=https://raw.githubusercontent.com/hhhoratioxu/MapKit/main/Surge/script/MapKit.NativeRefresh.js, timeout=8
